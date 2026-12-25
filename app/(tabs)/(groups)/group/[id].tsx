@@ -15,6 +15,7 @@ import NotificationToggle from '../../../components/NotificationToggle';
 import UserAvatar from '../../../components/UserAvatar';
 import Linkify from 'react-native-linkify';
 import { driftMessage, getDriftStatus } from '../../../../utils/drift';
+import { HangoutPrefill, repeatHangoutPrefill } from '../../../../utils/repeatHangout';
 
 // A member whose profile could not be read still needs a row in the list, but
 // admins shouldn't be able to act on someone they cannot identify.
@@ -135,6 +136,15 @@ export default function GroupPage() {
     const [isAddingMember, setIsAddingMember] = useState(false);
     const [newMemberUid, setNewMemberUid] = useState('');
     const [isCreatingHangout, setIsCreatingHangout] = useState(false);
+    const [repeatPrefill, setRepeatPrefill] = useState<HangoutPrefill | null>(null);
+    const [createModalKey, setCreateModalKey] = useState(0);
+
+    const openCreateHangoutModal = (prefill: HangoutPrefill | null = null) => {
+        setRepeatPrefill(prefill);
+        setCreateModalKey((key) => key + 1);
+        // Wait for the opening tap to finish so it cannot submit the modal.
+        setTimeout(() => setIsCreatingHangout(true), 50);
+    };
     const [tentativeInfo, setTentativeInfo] = useState('');
     const [dismissedDriftCycle, setDismissedDriftCycle] = useState<string | null>(null);
     
@@ -162,7 +172,7 @@ export default function GroupPage() {
         const shouldSuggest = firstParam(suggest as string | string[] | undefined) === '1';
         if (shouldSuggest && !openedSuggestionRef.current) {
             openedSuggestionRef.current = true;
-            setIsCreatingHangout(true);
+            openCreateHangoutModal(null);
         }
     }, [suggest]);
 
@@ -529,7 +539,7 @@ export default function GroupPage() {
                             </Pressable>
                             <Pressable
                                 style={styles.driftSuggestButton}
-                                onPress={() => setIsCreatingHangout(true)}
+                                onPress={() => openCreateHangoutModal(null)}
                             >
                                 <Text style={styles.driftSuggestText}>Suggest</Text>
                             </Pressable>
@@ -538,7 +548,7 @@ export default function GroupPage() {
                 )}
                 <Pressable 
                     style={styles.createEventButton}
-                    onPress={() => setIsCreatingHangout(true)}
+                    onPress={() => openCreateHangoutModal(null)}
                 >
                     <MaterialIcons name="add-circle" size={24} color="#fff" />
                     <Text style={styles.createEventText}>New Hangout!</Text>
@@ -636,7 +646,15 @@ export default function GroupPage() {
                 <View style={styles.hangoutListContainer}>
                     <ScrollView style={styles.hangoutList} nestedScrollEnabled={true}>
                         {sortedHangouts.map((hangout: Hangout) => (
-                            <HangoutCard key={hangout.id} hangout={hangout} />
+                            <HangoutCard
+                                key={hangout.id}
+                                hangout={hangout}
+                                onRepeat={group?.members?.[userId] ? (pastHangout) => {
+                                    const prefill = repeatHangoutPrefill(pastHangout);
+                                    if (!prefill) return;
+                                    openCreateHangoutModal(prefill);
+                                } : undefined}
+                            />
                         ))}
                     </ScrollView>
                 </View>
@@ -745,9 +763,14 @@ export default function GroupPage() {
             />
 
             <CreateHangoutModal
+                key={createModalKey}
                 visible={isCreatingHangout}
-                onClose={() => setIsCreatingHangout(false)}
+                onClose={() => {
+                    setIsCreatingHangout(false);
+                    setRepeatPrefill(null);
+                }}
                 groupId={id as string}
+                prefill={repeatPrefill}
             />
             </>
             ) : null}

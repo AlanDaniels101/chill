@@ -21,6 +21,8 @@ import {
 } from '../../../../utils/duration';
 import DurationPicker from '../../../components/DurationPicker';
 import { confirmAttendeeNotification, countOtherAttendees } from '../../../../utils/hangoutUpdates';
+import { HangoutPrefill, hangoutHappened, repeatHangoutPrefill } from '../../../../utils/repeatHangout';
+import CreateHangoutModal from '../../../components/CreateHangoutModal';
 
 export default function HangoutPage() {
     const navigation = useNavigation();
@@ -46,6 +48,9 @@ export default function HangoutPage() {
     const [showDatePicker, setShowDatePicker] = useState(false);
     const [pickerMode, setPickerMode] = useState<'date' | 'time'>('date');
     const [suggestedDate, setSuggestedDate] = useState(new Date());
+    const [isRepeating, setIsRepeating] = useState(false);
+    const [repeatPrefill, setRepeatPrefill] = useState<HangoutPrefill | null>(null);
+    const [repeatModalKey, setRepeatModalKey] = useState(0);
 
     const isUrl = (text: string): boolean => {
         const trimmed = text.trim();
@@ -695,6 +700,17 @@ export default function HangoutPage() {
 
     const date = new Date(hangout?.time || 0);
     const isPast = date < new Date() && !hangout?.datetimePollInProgress;
+    const canRepeat = !!hangout && !!group?.members?.[userId] && hangoutHappened(hangout);
+
+    const startRepeat = () => {
+        if (!hangout) return;
+        const prefill = repeatHangoutPrefill(hangout);
+        if (!prefill) return;
+        setRepeatPrefill(prefill);
+        setRepeatModalKey((key) => key + 1);
+        // Wait for the opening tap to finish so it cannot submit the modal.
+        setTimeout(() => setIsRepeating(true), 50);
+    };
 
     // Polling section rendering
     const renderPollingSection = () => {
@@ -1210,6 +1226,35 @@ export default function HangoutPage() {
                         <Text style={styles.rsvpButtonText}>I'm in!</Text>
                     </Pressable>
                 </View>
+            )}
+            {canRepeat && (
+                <View style={styles.bottomContainer}>
+                    <Pressable
+                        style={styles.rsvpButton}
+                        onPress={startRepeat}
+                    >
+                        <MaterialIcons name="replay" size={24} color="#fff" />
+                        <Text style={styles.rsvpButtonText}>Do this again</Text>
+                    </Pressable>
+                </View>
+            )}
+            {hangout?.group && (
+                <CreateHangoutModal
+                    key={repeatModalKey}
+                    visible={isRepeating}
+                    onClose={() => {
+                        setIsRepeating(false);
+                        setRepeatPrefill(null);
+                    }}
+                    groupId={hangout.group}
+                    prefill={repeatPrefill}
+                    onCreated={(newHangoutId) => {
+                        router.push({
+                            pathname: "/(tabs)/(groups)/hangout/[id]",
+                            params: { id: newHangoutId },
+                        });
+                    }}
+                />
             )}
         </View>
     );

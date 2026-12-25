@@ -1,5 +1,5 @@
 import { View, Text, Modal, TextInput, Pressable, StyleSheet, Platform, Alert, Keyboard, TouchableWithoutFeedback } from 'react-native';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { getDatabase } from '@react-native-firebase/database';
 import AppDateTimePicker from './AppDateTimePicker';
 import { format } from 'date-fns';
@@ -8,16 +8,19 @@ import { useAuth } from '../../ctx';
 import * as Linking from 'expo-linking';
 import DurationPicker from './DurationPicker';
 import { DEFAULT_DURATION_MINUTES } from '../../utils/duration';
+import { HangoutPrefill } from '../../utils/repeatHangout';
 
 type Props = {
     visible: boolean;
     onClose: () => void;
     groupId: string;
+    prefill?: HangoutPrefill | null;
+    onCreated?: (hangoutId: string) => void;
 };
 
-export default function CreateHangoutModal({ visible, onClose, groupId }: Props) {
+export default function CreateHangoutModal({ visible, onClose, groupId, prefill, onCreated }: Props) {
     const { userId } = useAuth();
-    const [name, setName] = useState('');
+    const submitEnabledRef = useRef(false);
     
     // Set default date to 1 day from now, at the next hour
     const getTomorrowDate = () => {
@@ -28,32 +31,72 @@ export default function CreateHangoutModal({ visible, onClose, groupId }: Props)
         tomorrow.setSeconds(0);
         return tomorrow;
     };
-    
-    const [date, setDate] = useState(getTomorrowDate());
+
+    const [name, setName] = useState(prefill?.name ?? '');
+    const [date, setDate] = useState(prefill ? new Date(prefill.time) : getTomorrowDate());
     const [showPicker, setShowPicker] = useState(false);
     const [pickerMode, setPickerMode] = useState<'date' | 'time'>('date');
-    const [createdAnonymously, setCreatedAnonymously] = useState(true);
-    const [minAttendees, setMinAttendees] = useState(2);
-    const [maxAttendees, setMaxAttendees] = useState(8);
+    const [createdAnonymously, setCreatedAnonymously] = useState(prefill?.createdAnonymously ?? true);
+    const [minAttendees, setMinAttendees] = useState(prefill?.minAttendees ?? 2);
+    const [maxAttendees, setMaxAttendees] = useState(prefill?.maxAttendees ?? 8);
     const [showTooltip, setShowTooltip] = useState(false);
-    const [location, setLocation] = useState('');
-    const [info, setInfo] = useState('');
+    const [location, setLocation] = useState(prefill?.location ?? '');
+    const [info, setInfo] = useState(prefill?.info ?? '');
     const [pollMode, setPollMode] = useState(false);
-    const [durationMinutes, setDurationMinutes] = useState(DEFAULT_DURATION_MINUTES);
+    const [durationMinutes, setDurationMinutes] = useState(prefill?.durationMinutes ?? DEFAULT_DURATION_MINUTES);
 
-    // Reset form with tomorrow's date
-    const resetForm = () => {
+    const applyDefaults = () => {
         setName('');
         setDate(getTomorrowDate());
         setCreatedAnonymously(true);
+        setMinAttendees(2);
+        setMaxAttendees(8);
         setLocation('');
         setInfo('');
         setPollMode(false);
         setDurationMinutes(DEFAULT_DURATION_MINUTES);
+        setShowPicker(false);
+        setShowTooltip(false);
     };
 
+    const applyPrefill = (values: HangoutPrefill) => {
+        setName(values.name);
+        setDate(new Date(values.time));
+        setCreatedAnonymously(values.createdAnonymously);
+        setMinAttendees(values.minAttendees);
+        setMaxAttendees(values.maxAttendees);
+        setLocation(values.location);
+        setInfo(values.info);
+        setPollMode(false);
+        setDurationMinutes(values.durationMinutes);
+        setShowPicker(false);
+        setShowTooltip(false);
+    };
+
+    // Reset form with tomorrow's date
+    const resetForm = () => {
+        applyDefaults();
+    };
+
+    useEffect(() => {
+        if (!visible) {
+            submitEnabledRef.current = false;
+            return;
+        }
+        if (prefill) {
+            applyPrefill(prefill);
+        } else {
+            applyDefaults();
+        }
+        // Ignore the opening tap if it lands on Create after the modal appears.
+        const timer = setTimeout(() => {
+            submitEnabledRef.current = true;
+        }, 350);
+        return () => clearTimeout(timer);
+    }, [visible, prefill]);
+
     const handleCreate = async () => {
-        if (!userId) return;
+        if (!userId || !submitEnabledRef.current) return;
         
         const hangoutRef = getDatabase().ref('/hangouts').push();
         const hangoutId = hangoutRef.key;
@@ -98,6 +141,9 @@ export default function CreateHangoutModal({ visible, onClose, groupId }: Props)
             // Reset form using the resetForm function
             resetForm();
             onClose();
+            if (hangoutId) {
+                onCreated?.(hangoutId);
+            }
         } catch (error) {
             console.error('Error creating hangout:', error);
             Alert.alert('Error', 'Failed to create hangout');

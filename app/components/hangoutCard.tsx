@@ -4,17 +4,20 @@ import { useRouter } from 'expo-router';
 import { MaterialIcons } from '@expo/vector-icons';
 import { formatDistanceToNow, format } from 'date-fns';
 import * as Linking from 'expo-linking';
+import { hangoutHappened } from '../../utils/repeatHangout';
 
 interface Props {
     hangout: Hangout;
+    onRepeat?: (hangout: Hangout) => void;
 }
 
-export default function HangoutCard({ hangout }: Props) {
+export default function HangoutCard({ hangout, onRepeat }: Props) {
     const router = useRouter();
     // Poll mode hangouts are not past events - they're actively being planned
     const isPast = hangout.datetimePollInProgress 
         ? false 
         : (hangout.time ? new Date(hangout.time) < new Date() : true);
+    const canRepeat = !!onRepeat && hangoutHappened(hangout);
     
     const currentAttendees = Object.keys(hangout.attendees || {}).length;
     const needsMoreAttendees = currentAttendees < (hangout.minAttendees || 2);
@@ -42,95 +45,106 @@ export default function HangoutCard({ hangout }: Props) {
     };
 
     return (
-        <Pressable 
+        <View
             style={[
                 styles.container, 
                 isPast && styles.pastContainer,
                 !isPast && needsMoreAttendees && styles.tentativeContainer
             ]}
-            onPress={() => {
-                router.push({
-                    pathname: "/(tabs)/(groups)/hangout/[id]",
-                    params: { id: hangout.id, name: hangout.name }
-                });
-            }}
         >
-            <MaterialIcons 
-                name={isPast ? "event" : "auto-awesome"} 
-                size={24} 
-                color={isPast ? '#777' : '#ffa726'}
-                style={styles.icon} 
-            />
-            <View style={styles.info}>
-                <View style={styles.nameRow}>
-                    <Text
-                        style={[
-                            styles.name,
-                            isPast && { color: '#666' }
-                        ]}
-                        numberOfLines={2}
-                        ellipsizeMode="tail"
-                    >
-                        {hangout.name || 'NO NAME'}
+            <Pressable
+                style={styles.cardMain}
+                onPress={() => {
+                    router.push({
+                        pathname: "/(tabs)/(groups)/hangout/[id]",
+                        params: { id: hangout.id, name: hangout.name }
+                    });
+                }}
+            >
+                <MaterialIcons
+                    name={isPast ? "event" : "auto-awesome"}
+                    size={24}
+                    color={isPast ? '#777' : '#ffa726'}
+                    style={styles.icon}
+                />
+                <View style={styles.info}>
+                    <View style={styles.nameRow}>
+                        <Text
+                            style={[
+                                styles.name,
+                                isPast && { color: '#666' }
+                            ]}
+                            numberOfLines={2}
+                            ellipsizeMode="tail"
+                        >
+                            {hangout.name || 'NO NAME'}
+                        </Text>
+                        {!isPast && needsMoreAttendees && (
+                            <View style={styles.tentativeBadge}>
+                                <Text style={styles.tentativeText}>
+                                    Needs {(hangout.minAttendees || 2) - currentAttendees} More
+                                </Text>
+                            </View>
+                        )}
+                    </View>
+                    <Text style={[
+                        styles.time,
+                        isPast && { color: '#888' }
+                    ]}>
+                        {hangout.time 
+                            ? (() => {
+                                const date = new Date(hangout.time);
+                                return isPast 
+                                    ? formatDistanceToNow(date, { addSuffix: true })
+                                    : format(date, 'PPp');
+                            })()
+                            : 'Planning a time!'}
                     </Text>
-                    {!isPast && needsMoreAttendees && (
-                        <View style={styles.tentativeBadge}>
-                            <Text style={styles.tentativeText}>
-                                Needs {(hangout.minAttendees || 2) - currentAttendees} More
-                            </Text>
-                        </View>
-                    )}
-                </View>
-                <Text style={[
-                    styles.time,
-                    isPast && { color: '#888' }
-                ]}>
-                    {hangout.time 
-                        ? (() => {
-                            const date = new Date(hangout.time);
-                            return isPast 
-                                ? formatDistanceToNow(date, { addSuffix: true })
-                                : format(date, 'PPp');
-                        })()
-                        : 'Planning a time!'}
-                </Text>
-                {hangout.location && (
-                    <View style={styles.locationContainer}>
-                        <MaterialIcons 
-                            name="location-on" 
-                            size={14} 
-                            color={isPast ? '#888' : '#666'} 
-                            style={styles.locationIcon} 
-                        />
-                        {isUrl(hangout.location) ? (
-                            <Pressable onPress={handleLocationPress}>
+                    {hangout.location && (
+                        <View style={styles.locationContainer}>
+                            <MaterialIcons 
+                                name="location-on" 
+                                size={14} 
+                                color={isPast ? '#888' : '#666'} 
+                                style={styles.locationIcon} 
+                            />
+                            {isUrl(hangout.location) ? (
+                                <Pressable onPress={handleLocationPress}>
+                                    <Text style={[
+                                        styles.location,
+                                        styles.locationLink,
+                                        isPast && { color: '#888' }
+                                    ]}>
+                                        {hangout.location}
+                                    </Text>
+                                </Pressable>
+                            ) : (
                                 <Text style={[
                                     styles.location,
-                                    styles.locationLink,
                                     isPast && { color: '#888' }
                                 ]}>
                                     {hangout.location}
                                 </Text>
-                            </Pressable>
-                        ) : (
-                            <Text style={[
-                                styles.location,
-                                isPast && { color: '#888' }
-                            ]}>
-                                {hangout.location}
-                            </Text>
-                        )}
-                    </View>
-                )}
-            </View>
-        </Pressable>
+                            )}
+                        </View>
+                    )}
+                </View>
+            </Pressable>
+            {canRepeat && (
+                <Pressable
+                    style={styles.repeatButton}
+                    onPress={() => onRepeat?.(hangout)}
+                >
+                    <MaterialIcons name="replay" size={16} color="#5c8ed6" />
+                    <Text style={styles.repeatButtonText}>Do this again</Text>
+                </Pressable>
+            )}
+        </View>
     );
 }
 
 const styles = StyleSheet.create({
     container: {
-        flexDirection: 'row',
-        alignItems: 'center',
         paddingVertical: 8,
         paddingHorizontal: 16,
         backgroundColor: '#fff',
@@ -174,6 +188,10 @@ const styles = StyleSheet.create({
         fontWeight: 'bold',
         textTransform: 'uppercase',
     },
+    cardMain: {
+        flexDirection: 'row',
+        alignItems: 'center',
+    },
     icon: {
         marginRight: 16,
     },
@@ -210,4 +228,21 @@ const styles = StyleSheet.create({
         textDecorationLine: 'underline',
         color: '#5c8ed6',
     },
-}); 
+    repeatButton: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        alignSelf: 'flex-start',
+        gap: 6,
+        marginTop: 8,
+        marginLeft: 40,
+        paddingVertical: 6,
+        paddingHorizontal: 10,
+        backgroundColor: '#e8f0fe',
+        borderRadius: 8,
+    },
+    repeatButtonText: {
+        color: '#5c8ed6',
+        fontSize: 13,
+        fontWeight: '600',
+    },
+});
