@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useContext, createContext, type PropsWithChildren, useEffect, useState } from 'react';
-import { Platform, PermissionsAndroid } from 'react-native';
+import { AppState, Platform, PermissionsAndroid } from 'react-native';
 import { showMessage } from 'react-native-flash-message';
 import { MaterialIcons } from '@expo/vector-icons';
 
@@ -496,6 +496,44 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
       })
       return unsubscribe
     }, [])
+
+    useEffect(() => {
+      if (!userId) return;
+
+      let active = true;
+      const recordDailyActivity = async () => {
+        try {
+          const lastActiveRef = getDatabase().ref(`users/${userId}/lastActive`);
+          const snapshot = await lastActiveRef.once('value');
+          if (!active) return;
+
+          const previous = snapshot.val();
+          const previousTime = typeof previous === 'string' ? Date.parse(previous) : NaN;
+          const now = new Date();
+          const isSameUtcDay =
+            Number.isFinite(previousTime) &&
+            new Date(previousTime).toISOString().slice(0, 10) === now.toISOString().slice(0, 10);
+
+          if (!isSameUtcDay) {
+            await lastActiveRef.set(now.toISOString());
+          }
+        } catch (error) {
+          console.warn('[Analytics] Failed to record daily activity:', error);
+        }
+      };
+
+      void recordDailyActivity();
+      const subscription = AppState.addEventListener('change', (state) => {
+        if (state === 'active') {
+          void recordDailyActivity();
+        }
+      });
+
+      return () => {
+        active = false;
+        subscription.remove();
+      };
+    }, [userId]);
   
     return (
       <AuthContext.Provider

@@ -19,11 +19,28 @@ import {onMessagePublished} from "firebase-functions/v2/pubsub";
 import {FirebaseError} from "firebase-admin";
 import {getAuth} from "firebase-admin/auth";
 import {GoogleAuth} from "google-auth-library";
+import {createAnalyticsTriggers} from "./analytics.js";
+import {createWeeklyAnalyticsReport} from "./weekly-report.js";
 
 initializeApp();
 
 const auth = getAuth();
 const database = getDatabase();
+const analyticsTriggers = createAnalyticsTriggers(database);
+
+export const trackGroupCreated = analyticsTriggers.trackGroupCreated;
+export const trackGroupMemberCreated =
+  analyticsTriggers.trackGroupMemberCreated;
+export const trackHangoutCreated = analyticsTriggers.trackHangoutCreated;
+export const trackHangoutAttendeeChange =
+  analyticsTriggers.trackHangoutAttendeeChange;
+export const trackHangoutMinimumChange =
+  analyticsTriggers.trackHangoutMinimumChange;
+export const trackHangoutScheduled =
+  analyticsTriggers.trackHangoutScheduled;
+export const trackUserActivity = analyticsTriggers.trackUserActivity;
+export const sendWeeklyAnalyticsReport =
+  createWeeklyAnalyticsReport(database);
 
 /**
  * Pub/Sub topic name for GCP billing budget alerts. Create this topic in

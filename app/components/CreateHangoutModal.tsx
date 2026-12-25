@@ -64,6 +64,7 @@ export default function CreateHangoutModal({ visible, onClose, groupId }: Props)
                 id: hangoutId,
                 name,
                 group: groupId,
+                createdAt: Date.now(),
                 createdAnonymously,
                 minAttendees,
                 maxAttendees,

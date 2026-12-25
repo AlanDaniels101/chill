@@ -2,6 +2,7 @@ export type Hangout = {
     id: string;
     name: string;
     group: string;
+    createdAt?: number;
     time?: number;
     datetimePollInProgress?: boolean;
     candidateDates?: {
@@ -43,6 +44,7 @@ export type User = {
 export type Group = {
     id: string;
     name: string;
+    createdAt?: number;
     icon?: GroupIcon;
     info?: string;
     hangouts: {

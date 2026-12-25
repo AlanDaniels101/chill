@@ -11,6 +11,8 @@ const TEST_GROUP_ID = 'test-group-123';
 const TEST_HANGOUT_ID = 'test-hangout-123';
 const TEST_GROUP_ADMIN_UID = 'test-group-admin-123';
 const TEST_GROUP_MEMBER_UID = 'test-group-member-123';
+const DEFAULT_DATABASE_URL =
+    'http://127.0.0.1:9000/?ns=chill-app-dev-default-rtdb';
 
 
 beforeAll(async () => {
@@ -30,6 +32,38 @@ afterAll(async () => {
         await testEnv.cleanup();
     }
 });
+
+const readWithoutRules = async (
+    pathValue: string,
+    databaseUrl?: string
+) => {
+    let value: unknown;
+    await testEnv.withSecurityRulesDisabled(async (context: RulesTestContext) => {
+        value = (
+            await context.database(databaseUrl).ref(pathValue).once('value')
+        ).val();
+    });
+    return value;
+};
+
+const waitForValue = async (
+    pathValue: string,
+    predicate: (value: any) => boolean,
+    timeoutMs = 8000,
+    databaseUrl?: string
+) => {
+    const deadline = Date.now() + timeoutMs;
+    let lastValue: unknown;
+    while (Date.now() < deadline) {
+        const value = await readWithoutRules(pathValue, databaseUrl);
+        lastValue = value;
+        if (predicate(value)) return value;
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    throw new Error(
+        `Timed out waiting for ${pathValue}; last value: ${JSON.stringify(lastValue)}`
+    );
+};
 
 describe('User collection rules', () => {
     beforeEach(async () => {
@@ -111,6 +145,119 @@ describe('User collection rules', () => {
         await assertFails(otherUserRef.set('https://example.com/evil.jpg'));
     });
     
+});
+
+describe('Analytics collection rules', () => {
+    beforeEach(async () => {
+        await testEnv.withSecurityRulesDisabled(async (context: RulesTestContext) => {
+            await context.database().ref('analytics/groups/example').set({
+                createdAt: Date.now(),
+                memberCount: 2,
+            });
+        });
+    });
+
+    it('should not allow authenticated clients to read analytics', async () => {
+        const context = testEnv.authenticatedContext(TEST_UID);
+        await assertFails(context.database().ref('analytics').once('value'));
+    });
+
+    it('should not allow authenticated clients to write analytics', async () => {
+        const context = testEnv.authenticatedContext(TEST_UID);
+        await assertFails(
+            context.database().ref('analytics/groups/example/memberCount').set(3)
+        );
+    });
+});
+
+describe('Analytics function triggers', () => {
+    it('records quorum once across attendee removal and rejoin', async () => {
+        const groupId = 'analytics-trigger-group';
+        const hangoutId = 'analytics-trigger-hangout';
+        await testEnv.withSecurityRulesDisabled(async (context: RulesTestContext) => {
+            const db = context.database(DEFAULT_DATABASE_URL);
+            await db.ref(`groups/${groupId}`).set({
+                name: 'Analytics Group',
+                createdAt: Date.now(),
+                admins: { creator: true },
+                members: { creator: true, friend: true },
+            });
+            await db.ref(`hangouts/${hangoutId}`).set({
+                name: 'Analytics Hangout',
+                group: groupId,
+                createdAt: Date.now(),
+                createdBy: 'creator',
+                minAttendees: 2,
+                attendees: { creator: true },
+            });
+            await db.ref(`hangouts/${hangoutId}/attendees/friend`).set(true);
+        });
+
+        const first = await waitForValue(
+            `analytics/hangouts/${hangoutId}`,
+            value => typeof value?.quorumReachedAt === 'number',
+            8000,
+            DEFAULT_DATABASE_URL
+        ) as any;
+
+        await testEnv.withSecurityRulesDisabled(async (context: RulesTestContext) => {
+            const attendeeRef = context.database(DEFAULT_DATABASE_URL).ref(
+                `hangouts/${hangoutId}/attendees/friend`
+            );
+            await attendeeRef.remove();
+            await attendeeRef.set(true);
+        });
+
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const afterRejoin = await readWithoutRules(
+            `analytics/hangouts/${hangoutId}`,
+            DEFAULT_DATABASE_URL
+        ) as any;
+        expect(afterRejoin.quorumReachedAt).toBe(first.quorumReachedAt);
+    }, 12000);
+
+    it('records quorum when lowering the attendee minimum crosses it', async () => {
+        const groupId = 'analytics-minimum-group';
+        const hangoutId = 'analytics-minimum-hangout';
+        await testEnv.withSecurityRulesDisabled(async (context: RulesTestContext) => {
+            const db = context.database(DEFAULT_DATABASE_URL);
+            await db.ref(`groups/${groupId}`).set({
+                name: 'Minimum Group',
+                createdAt: Date.now(),
+                admins: { creator: true },
+                members: { creator: true, friend: true },
+            });
+            await db.ref(`hangouts/${hangoutId}`).set({
+                name: 'Minimum Hangout',
+                group: groupId,
+                createdAt: Date.now(),
+                createdBy: 'creator',
+                minAttendees: 3,
+                attendees: { creator: true, friend: true },
+            });
+        });
+
+        await new Promise(resolve => setTimeout(resolve, 500));
+        const before = await readWithoutRules(
+            `analytics/hangouts/${hangoutId}/quorumReachedAt`,
+            DEFAULT_DATABASE_URL
+        );
+        expect(before).toBeNull();
+
+        await testEnv.withSecurityRulesDisabled(async (context: RulesTestContext) => {
+            await context.database(DEFAULT_DATABASE_URL)
+                .ref(`hangouts/${hangoutId}/minAttendees`)
+                .set(2);
+        });
+        const after = await waitForValue(
+            `analytics/hangouts/${hangoutId}`,
+            value => typeof value?.quorumReachedAt === 'number',
+            8000,
+            DEFAULT_DATABASE_URL
+        ) as any;
+        expect(after.minAttendeesAtQuorum).toBe(2);
+        expect(after.quorumSize).toBe(2);
+    }, 12000);
 });
 
 describe('Group collection rules', () => {

@@ -97,6 +97,10 @@
           "createdBy": {
             ".write": false
           },
+          "createdAt": {
+            ".write": false,
+            ".validate": "newData.isNumber()"
+          },
           "createdAnonymously": {
             ".write": false
           },
@@ -185,6 +189,10 @@
             }
           }
         }
+      },
+      "analytics": {
+        ".read": false,
+        ".write": false
       }
     }
   }
