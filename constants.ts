@@ -14,6 +14,14 @@ export function isHangoutNotificationType(type: unknown): type is HangoutNotific
     return typeof type === 'string' && (HANGOUT_NOTIFICATION_TYPES as readonly string[]).includes(type);
 }
 
+export const DRIFT_NOTIFICATION_TYPE = 'drift_nudge' as const;
+
+export function isDriftNotificationType(
+  type: unknown,
+): type is typeof DRIFT_NOTIFICATION_TYPE {
+  return type === DRIFT_NOTIFICATION_TYPE;
+}
+
 export function hangoutLink(hangoutId: string): string {
   return `${APP_LINK_BASE}/hangout/${hangoutId}`;
 }

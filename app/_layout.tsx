@@ -8,20 +8,27 @@ import { getDatabase } from '@react-native-firebase/database';
 import { getAuth } from '@react-native-firebase/auth';
 import { Linking } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
-import { isHangoutNotificationType } from '../constants';
+import { isDriftNotificationType, isHangoutNotificationType } from '../constants';
 
 export default function RootLayout() {
   useEffect(() => {
     // Handle notifications that opened the app from background state
     getMessaging().getInitialNotification().then(remoteMessage => {
       console.log('Initial notification check:', remoteMessage);
-      const notificationType = remoteMessage?.data?.type;
+      const data = remoteMessage?.data;
+      const notificationType = data?.type;
       if (isHangoutNotificationType(notificationType)) {
-        console.log('Initial notification is hangout-related:', remoteMessage.data);
-        const { groupId, hangoutId } = remoteMessage.data;
-        if (groupId && hangoutId) {
+        console.log('Initial notification is hangout-related:', data);
+        const groupId = data?.groupId;
+        const hangoutId = data?.hangoutId;
+        if (typeof groupId === 'string' && typeof hangoutId === 'string') {
           console.log('Navigating from killed state to:', `/(tabs)/(groups)/hangout/${hangoutId}`);
           router.replace(`/(tabs)/(groups)/group/${groupId}?openHangout=${encodeURIComponent(hangoutId)}`, { withAnchor: true });
+        }
+      } else if (isDriftNotificationType(notificationType)) {
+        const groupId = data?.groupId;
+        if (typeof groupId === 'string') {
+          router.replace(`/(tabs)/(groups)/group/${groupId}?suggest=1`, { withAnchor: true });
         }
       }
     });
@@ -32,10 +39,16 @@ export default function RootLayout() {
       const notificationType = remoteMessage?.data?.type;
       if (isHangoutNotificationType(notificationType)) {
         console.log('Background notification is hangout-related:', remoteMessage.data);
-        const { groupId, hangoutId } = remoteMessage.data;
-        if (groupId && hangoutId) {
+        const groupId = remoteMessage.data?.groupId;
+        const hangoutId = remoteMessage.data?.hangoutId;
+        if (typeof groupId === 'string' && typeof hangoutId === 'string') {
           console.log('Navigating from background to:', `/(tabs)/(groups)/hangout/${hangoutId}`);
           router.replace(`/(tabs)/(groups)/group/${groupId}?openHangout=${encodeURIComponent(hangoutId)}`, { withAnchor: true });
+        }
+      } else if (isDriftNotificationType(notificationType)) {
+        const groupId = remoteMessage.data?.groupId;
+        if (typeof groupId === 'string') {
+          router.replace(`/(tabs)/(groups)/group/${groupId}?suggest=1`, { withAnchor: true });
         }
       }
     });

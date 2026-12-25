@@ -21,11 +21,16 @@ import {getAuth} from "firebase-admin/auth";
 import {GoogleAuth} from "google-auth-library";
 import {createAnalyticsTriggers} from "./analytics.js";
 import {createWeeklyAnalyticsReport} from "./weekly-report.js";
+import {
+  createDriftNudges,
+  createDriftResetTrigger,
+} from "./drift-nudges.js";
 
 initializeApp();
 
 const auth = getAuth();
 const database = getDatabase();
+const messaging = getMessaging();
 const analyticsTriggers = createAnalyticsTriggers(database);
 
 export const trackGroupCreated = analyticsTriggers.trackGroupCreated;
@@ -41,6 +46,10 @@ export const trackHangoutScheduled =
 export const trackUserActivity = analyticsTriggers.trackUserActivity;
 export const sendWeeklyAnalyticsReport =
   createWeeklyAnalyticsReport(database);
+export const sendDriftNudges =
+  createDriftNudges(database, messaging);
+export const resetDriftOnHangoutCreated =
+  createDriftResetTrigger(database);
 
 /**
  * Pub/Sub topic name for GCP billing budget alerts. Create this topic in
@@ -284,8 +293,6 @@ export const logPhoneAuthAttempt = onCall<LogPhoneAuthAttemptRequest>(
       return {success: true};
     }
 );
-const messaging = getMessaging();
-
 type FcmMessage = {
     notification: { title: string; body: string };
     data: { groupId: string; hangoutId: string; type: string; title: string; body: string; click_action: string };
@@ -899,6 +906,7 @@ export const handleGroupDeletion = onValueDeleted(
             logger.info(`Found ${Object.keys(groupHangouts).length} hangouts to delete for group ${groupId}`);
             
             const updates: { [path: string]: boolean | null } = {};
+            updates[`/analytics/groups/${groupId}/drift`] = null;
             
             // Delete all hangouts associated with this group
             for (const hangoutId of Object.keys(groupHangouts)) {

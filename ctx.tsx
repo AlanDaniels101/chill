@@ -16,7 +16,7 @@ import {
 } from '@react-native-firebase/app-check';
 import * as Application from 'expo-application';
 import { deleteUserProfileImage } from './utils/profileImage';
-import { isHangoutNotificationType } from './constants';
+import { isDriftNotificationType, isHangoutNotificationType } from './constants';
 
 type AppCheckStatus = 'pending' | 'success' | 'empty' | 'error';
 
@@ -420,10 +420,16 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
         // Handle the notification based on its type
         const notificationType = remoteMessage.data?.type;
         if (isHangoutNotificationType(notificationType)) {
-          const { groupId, hangoutId } = remoteMessage.data;
+          const groupId = remoteMessage.data?.groupId;
+          const hangoutId = remoteMessage.data?.hangoutId;
           const { title, body } = remoteMessage.notification || {};
 
-          if (!groupId || !hangoutId || !title || !body) {
+          if (
+            typeof groupId !== 'string' ||
+            typeof hangoutId !== 'string' ||
+            !title ||
+            !body
+          ) {
             console.error('Missing required notification data:', { groupId, hangoutId, title, body });
             return;
           }
@@ -468,6 +474,35 @@ export const AuthProvider = ({ children }: PropsWithChildren) => {
             ),
             onPress: () => {
               router.replace(`/(tabs)/(groups)/group/${groupId}?openHangout=${encodeURIComponent(hangoutId)}`, { withAnchor: true });
+            },
+          });
+        } else if (isDriftNotificationType(notificationType)) {
+          const groupId = remoteMessage.data?.groupId;
+          const { title, body } = remoteMessage.notification || {};
+          if (typeof groupId !== 'string' || !title || !body) {
+            console.error('Missing drift notification data:', { groupId, title, body });
+            return;
+          }
+          showMessage({
+            message: title,
+            description: body + '\n\nTap to suggest something',
+            type: 'default',
+            backgroundColor: '#604c2f',
+            color: '#ffffff',
+            duration: 5000,
+            icon: 'none',
+            style: {
+              borderRadius: 12,
+              marginTop: 8,
+              marginHorizontal: 8,
+              borderLeftColor: '#f0d99a',
+              borderLeftWidth: 4,
+            },
+            onPress: () => {
+              router.replace(
+                `/(tabs)/(groups)/group/${groupId}?suggest=1`,
+                { withAnchor: true }
+              );
             },
           });
         }

@@ -39,6 +39,12 @@ export type User = {
     groups?: {
         [groupId: string]: boolean;  // Groups the user belongs to
     };
+    notificationPreferences?: {
+        [groupId: string]: boolean;
+    };
+    driftDismissals?: {
+        [groupId: string]: string;  // Drift cycle key dismissed by this user
+    };
 };
 
 export type Group = {

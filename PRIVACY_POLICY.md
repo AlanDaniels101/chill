@@ -1,6 +1,6 @@
 # Privacy Policy for Chill
 
-Last updated: April 19, 2025
+Last updated: December 25, 2026
 
 ## Introduction
 
@@ -22,7 +22,7 @@ Chill ("we", "our", or "us") is committed to protecting your privacy. This Priva
 ## How We Use Your Information
 
 - To provide and maintain our App
-- To notify you about new hangouts and group updates
+- To notify you about new hangouts, group updates, and optional reminders when a group has been quiet
 - To manage group memberships and permissions
 - To improve and personalize your experience
 

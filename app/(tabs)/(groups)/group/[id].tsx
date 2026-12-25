@@ -14,6 +14,7 @@ import CreateHangoutModal from '../../../components/CreateHangoutModal';
 import NotificationToggle from '../../../components/NotificationToggle';
 import UserAvatar from '../../../components/UserAvatar';
 import Linkify from 'react-native-linkify';
+import { driftMessage, getDriftStatus } from '../../../../utils/drift';
 
 // A member whose profile could not be read still needs a row in the list, but
 // admins shouldn't be able to act on someone they cannot identify.
@@ -115,7 +116,7 @@ function sortHangouts(hangouts: Hangout[]) {
 export default function GroupPage() {
     const router = useRouter()
     const local = useLocalSearchParams()
-    const { id, name, iconType, iconValue, iconCached, openHangout } = local
+    const { id, name, iconType, iconValue, iconCached, openHangout, suggest } = local
     const { userId } = useAuth()
     const initialName = firstParam(name as string | string[] | undefined);
     const imageCached = firstParam(iconCached as string | string[] | undefined) === '1';
@@ -135,10 +136,16 @@ export default function GroupPage() {
     const [newMemberUid, setNewMemberUid] = useState('');
     const [isCreatingHangout, setIsCreatingHangout] = useState(false);
     const [tentativeInfo, setTentativeInfo] = useState('');
+    const [dismissedDriftCycle, setDismissedDriftCycle] = useState<string | null>(null);
     
     const sortedHangouts = useMemo(() => sortHangouts(hangouts || []), [hangouts]);
+    const driftStatus = useMemo(
+        () => group ? getDriftStatus(group, hangouts || []) : null,
+        [group, hangouts]
+    );
     const isAdmin = userId && group?.admins?.[userId];
     const openedHangoutRef = useRef<string | null>(null);
+    const openedSuggestionRef = useRef(false);
 
     // Hangout invite links open this group first so it sits under the hangout
     // in the stack; then we push the event once this screen is mounted.
@@ -150,6 +157,37 @@ export default function GroupPage() {
         openedHangoutRef.current = hangoutId;
         router.push(`/(tabs)/(groups)/hangout/${hangoutId}`);
     }, [openHangout, router]);
+
+    useEffect(() => {
+        const shouldSuggest = firstParam(suggest as string | string[] | undefined) === '1';
+        if (shouldSuggest && !openedSuggestionRef.current) {
+            openedSuggestionRef.current = true;
+            setIsCreatingHangout(true);
+        }
+    }, [suggest]);
+
+    useEffect(() => {
+        if (!userId || !id) {
+            setDismissedDriftCycle(null);
+            return;
+        }
+        const dismissalRef = getDatabase()
+            .ref(`/users/${userId}/driftDismissals/${id}`);
+        const onDismissal = (snapshot: any) => {
+            setDismissedDriftCycle(
+                typeof snapshot.val() === 'string' ? snapshot.val() : null
+            );
+        };
+        dismissalRef.on('value', onDismissal);
+        return () => dismissalRef.off('value', onDismissal);
+    }, [id, userId]);
+
+    const dismissDriftNudge = async () => {
+        if (!userId || !driftStatus?.cycleKey) return;
+        await getDatabase()
+            .ref(`/users/${userId}/driftDismissals/${id}`)
+            .set(driftStatus.cycleKey);
+    };
 
     const cancelEditing = useCallback(() => {
         setIsEditingIcon(false);
@@ -473,6 +511,31 @@ export default function GroupPage() {
                 </Stack.Toolbar>
             ) : null}
             <ScrollView style={styles.scrollView} contentContainerStyle={styles.scrollContent}>
+                {driftStatus?.eligible &&
+                    driftStatus.cycleKey !== dismissedDriftCycle && group && (
+                    <View style={styles.driftBanner}>
+                        <View style={styles.driftBannerCopy}>
+                            <MaterialIcons name="wb-sunny" size={22} color="#8a6d3b" />
+                            <Text style={styles.driftBannerText}>
+                                {driftMessage(group.name, driftStatus)}
+                            </Text>
+                        </View>
+                        <View style={styles.driftBannerActions}>
+                            <Pressable
+                                style={styles.driftDismissButton}
+                                onPress={dismissDriftNudge}
+                            >
+                                <Text style={styles.driftDismissText}>Not now</Text>
+                            </Pressable>
+                            <Pressable
+                                style={styles.driftSuggestButton}
+                                onPress={() => setIsCreatingHangout(true)}
+                            >
+                                <Text style={styles.driftSuggestText}>Suggest</Text>
+                            </Pressable>
+                        </View>
+                    </View>
+                )}
                 <Pressable 
                     style={styles.createEventButton}
                     onPress={() => setIsCreatingHangout(true)}
@@ -701,6 +764,51 @@ const styles = StyleSheet.create({
     },
     scrollContent: {
         padding: 16,
+    },
+    driftBanner: {
+        backgroundColor: '#fff8e6',
+        borderColor: '#f0d99a',
+        borderWidth: 1,
+        borderRadius: 12,
+        padding: 16,
+        marginHorizontal: 16,
+        marginTop: 16,
+    },
+    driftBannerCopy: {
+        flexDirection: 'row',
+        alignItems: 'flex-start',
+        gap: 10,
+    },
+    driftBannerText: {
+        color: '#604c2f',
+        fontSize: 15,
+        lineHeight: 21,
+        flex: 1,
+    },
+    driftBannerActions: {
+        flexDirection: 'row',
+        justifyContent: 'flex-end',
+        alignItems: 'center',
+        gap: 12,
+        marginTop: 12,
+    },
+    driftDismissButton: {
+        paddingVertical: 8,
+        paddingHorizontal: 10,
+    },
+    driftDismissText: {
+        color: '#7a6849',
+        fontWeight: '500',
+    },
+    driftSuggestButton: {
+        backgroundColor: '#5c8ed6',
+        borderRadius: 8,
+        paddingVertical: 8,
+        paddingHorizontal: 14,
+    },
+    driftSuggestText: {
+        color: '#fff',
+        fontWeight: '600',
     },
     title: {
         fontSize: 24,

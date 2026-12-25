@@ -1,10 +1,12 @@
 import { View, Text, StyleSheet, Pressable, Image, ActivityIndicator } from 'react-native'
 import { useRouter } from 'expo-router'
-import { Group } from '../../types'
+import { Group, Hangout } from '../../types'
 import React, { useEffect, useRef, useState } from 'react'
 import MaterialIcons from '@expo/vector-icons/MaterialIcons'
 import { getDatabase } from '@react-native-firebase/database'
 import { format } from 'date-fns'
+import { useAuth } from '../../ctx'
+import { DriftStatus, getDriftStatus } from '../../utils/drift'
 
 const OPEN_TIMEOUT_MS = 2000;
 
@@ -14,10 +16,13 @@ interface GroupPanelProps {
 
 const GroupPanel: React.FC<GroupPanelProps> = ({group}) => {
     const router = useRouter();
+    const { userId } = useAuth();
     const defaultIcon = { type: 'material' as const, value: 'groups' };
     const icon = group.icon || defaultIcon;
     const [nextHangout, setNextHangout] = useState<{ name: string; time: number } | null>(null);
     const [hangoutCount, setHangoutCount] = useState(0);
+    const [driftStatus, setDriftStatus] = useState<DriftStatus | null>(null);
+    const [dismissedCycle, setDismissedCycle] = useState<string | null>(null);
     const [isOpening, setIsOpening] = useState(false);
     const memberCount = Object.keys(group.members || {}).length;
     const imageReadyRef = useRef(icon.type !== 'image');
@@ -54,6 +59,7 @@ const GroupPanel: React.FC<GroupPanelProps> = ({group}) => {
         
         if (hangoutIds.length === 0) {
             setNextHangout(null);
+            setDriftStatus(getDriftStatus(group, []));
             return;
         }
 
@@ -63,9 +69,12 @@ const GroupPanel: React.FC<GroupPanelProps> = ({group}) => {
             getDatabase().ref(`/hangouts/${id}`).once('value')
         );
 
-        Promise.all(promises).then(snapshots => {
-            const hangouts = snapshots
-                .map(snap => ({ id: snap.key, ...snap.val() }))
+        Promise.all(promises).then((snapshots: any[]) => {
+            const allHangouts: Hangout[] = snapshots
+                .filter((snap: any) => snap.exists())
+                .map((snap: any) => ({ id: snap.key, ...snap.val() } as Hangout));
+            setDriftStatus(getDriftStatus(group, allHangouts));
+            const hangouts = allHangouts
                 .filter(h => {
                     // Only include hangouts with a set time or polling in progress
                     return h.time || h.datetimePollInProgress;
@@ -96,7 +105,21 @@ const GroupPanel: React.FC<GroupPanelProps> = ({group}) => {
                 setNextHangout(null);
             }
         });
-    }, [group.hangouts]);
+    }, [group]);
+
+    useEffect(() => {
+        if (!userId) {
+            setDismissedCycle(null);
+            return;
+        }
+        const dismissalRef = getDatabase()
+            .ref(`/users/${userId}/driftDismissals/${group.id}`);
+        const onDismissal = (snapshot: any) => {
+            setDismissedCycle(typeof snapshot.val() === 'string' ? snapshot.val() : null);
+        };
+        dismissalRef.on('value', onDismissal);
+        return () => dismissalRef.off('value', onDismissal);
+    }, [group.id, userId]);
 
     const formatNextHangout = () => {
         if (!nextHangout) return null;
@@ -165,6 +188,17 @@ const GroupPanel: React.FC<GroupPanelProps> = ({group}) => {
                         <MaterialIcons name="schedule" size={12} color="#5c8ed6" />
                         <Text style={styles.nextHangoutText} numberOfLines={1}>
                             {nextHangout.name} • {formatNextHangout()}
+                        </Text>
+                    </View>
+                )}
+                {driftStatus?.eligible &&
+                    driftStatus.cycleKey !== dismissedCycle && (
+                    <View style={styles.driftNudge}>
+                        <MaterialIcons name="wb-sunny" size={13} color="#8a6d3b" />
+                        <Text style={styles.driftNudgeText} numberOfLines={2}>
+                            {driftStatus.neverHungOut
+                                ? 'No hangouts yet — suggest something low-key?'
+                                : `No hangouts in ${driftStatus.weeksSince} weeks — suggest something low-key?`}
                         </Text>
                     </View>
                 )}
@@ -239,6 +273,18 @@ const styles = StyleSheet.create({
   nextHangoutText: {
     fontSize: 12,
     color: '#5c8ed6',
+    fontWeight: '500',
+    flex: 1,
+  },
+  driftNudge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 4,
+  },
+  driftNudgeText: {
+    color: '#8a6d3b',
+    fontSize: 12,
     fontWeight: '500',
     flex: 1,
   },

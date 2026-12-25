@@ -17,6 +17,7 @@ Licensed under the [MIT License](LICENSE).
 - 🕵️ **Anonymous interest** — Express interest in a hangout anonymously; identity is only revealed to the organizer once a quorum is reached.
 - 🗳️ **Time polls** — When a date isn't set, create a poll to find a time that works for everyone.
 - 🔔 **Push notifications** — Get notified about new hangouts, poll closings, and other group activity.
+- 🌤️ **Gentle drift nudges** — Quiet groups get a low-pressure prompt to suggest something after six weeks without a hangout.
 - 📅 **Calendar integration** — Add confirmed hangouts directly to your device calendar.
 - 📷 **QR code invites** — Invite people to a group by scanning a QR code generated in-app.
 - 🔗 **Deep links** — Open hangout details or join a group directly from a shared URL.

@@ -22,3 +22,15 @@ deploying:
 
 `ANALYTICS_EMAIL_TO` may contain comma-separated recipients.
 `ANALYTICS_EMAIL_FROM` must be a sender verified by Resend.
+
+### Gentle drift nudges
+
+`sendDriftNudges` runs daily at 11:00 AM Eastern Time
+(`America/Toronto`). A group becomes eligible after six weeks without a
+quorum-sized past hangout, unless it has an upcoming hangout or an active
+date poll.
+
+The function sends one push at a time to members whose per-group notification
+preference is explicitly enabled. It starts with members who have never
+organized a hangout, then rotates from least-recent to most-recent organizer
+every three days. Server-only delivery state is stored under `analytics/`.
