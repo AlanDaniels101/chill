@@ -5,6 +5,7 @@ const {
   DRIFT_THRESHOLD_MS,
   ROTATION_WAIT_MS,
   driftBody,
+  driftStateAfterFailedPush,
   evaluateDrift,
   isPushEligible,
   sortRotationCandidates,
@@ -90,6 +91,23 @@ test("push eligibility requires an explicit group preference and token", () => {
     fcmToken: "token",
     notificationPreferences: {group: true},
   }, "group"), true);
+});
+
+test("a failed push skips that member without advancing the rotation timer", () => {
+  const previous = {
+    cycleKey: "cycle",
+    lastPushAt: NOW - 4 * DAY,
+    pushCount: 1,
+    pushedUserIds: {a: true},
+  };
+  assert.deepEqual(
+    driftStateAfterFailedPush(previous, true, "cycle", "b"),
+    {...previous, pushedUserIds: {a: true, b: true}}
+  );
+  assert.deepEqual(
+    driftStateAfterFailedPush(previous, false, "new-cycle", "b"),
+    {cycleKey: "new-cycle", pushedUserIds: {b: true}}
+  );
 });
 
 test("never-hung-out copy stays invitational", () => {

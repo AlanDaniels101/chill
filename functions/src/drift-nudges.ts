@@ -134,6 +134,21 @@ export function driftBody(
     `${evaluation.weeksSince} weeks. Suggest something low-key?`;
 }
 
+export function driftStateAfterFailedPush(
+  previousDrift: unknown,
+  sameCycle: boolean,
+  cycleKey: string,
+  userId: string
+): UnknownRecord {
+  const state: UnknownRecord = sameCycle ?
+    {...objectValue(previousDrift)} :
+    {cycleKey};
+  return {
+    ...state,
+    pushedUserIds: {...objectValue(state.pushedUserIds), [userId]: true},
+  };
+}
+
 function latestOrganizerTimes(
   hangouts: UnknownRecord[]
 ): Record<string, number> {
@@ -288,11 +303,17 @@ export function createDriftNudges(database: Database, messaging: Messaging) {
             recipient: candidate.userId,
             error,
           });
+          // Skip this member for the cycle so a stale token cannot block
+          // the group's rotation or the groups after it.
           await Promise.all([
             dailyRef.remove(),
-            sameCycle ? driftRef.set(drift) : driftRef.remove(),
+            driftRef.set(driftStateAfterFailedPush(
+              drift,
+              sameCycle,
+              evaluation.cycleKey,
+              candidate.userId
+            )),
           ]);
-          throw error;
         }
       }
     }
