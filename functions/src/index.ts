@@ -25,6 +25,7 @@ import {
   createDriftNudges,
   createDriftResetTrigger,
 } from "./drift-nudges.js";
+import {createHangoutInviteFunctions} from "./hangout-invite.js";
 
 initializeApp();
 
@@ -50,6 +51,11 @@ export const sendDriftNudges =
   createDriftNudges(database, messaging);
 export const resetDriftOnHangoutCreated =
   createDriftResetTrigger(database);
+const hangoutInviteFunctions = createHangoutInviteFunctions(database);
+export const getHangoutInvite = hangoutInviteFunctions.getHangoutInvite;
+export const rsvpHangoutGuest = hangoutInviteFunctions.rsvpHangoutGuest;
+export const trackHangoutGuestChange =
+  analyticsTriggers.trackHangoutGuestChange;
 
 /**
  * Pub/Sub topic name for GCP billing budget alerts. Create this topic in

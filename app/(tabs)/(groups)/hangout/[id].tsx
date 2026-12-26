@@ -22,6 +22,7 @@ import {
 import DurationPicker from '../../../components/DurationPicker';
 import { confirmAttendeeNotification, countOtherAttendees } from '../../../../utils/hangoutUpdates';
 import { HangoutPrefill, hangoutHappened, repeatHangoutPrefill } from '../../../../utils/repeatHangout';
+import { hangoutGuestList } from '../../../../utils/hangoutGoing';
 import CreateHangoutModal from '../../../components/CreateHangoutModal';
 
 export default function HangoutPage() {
@@ -701,6 +702,15 @@ export default function HangoutPage() {
     const date = new Date(hangout?.time || 0);
     const isPast = date < new Date() && !hangout?.datetimePollInProgress;
     const canRepeat = !!hangout && !!group?.members?.[userId] && hangoutHappened(hangout);
+    const guests = hangoutGuestList(hangout?.guests);
+    const goingCount = Object.keys(attendees).length + guests.length;
+    const minAttendees = hangout?.minAttendees || 2;
+    const remainingForNames = minAttendees - goingCount;
+    const namesHidden = !!hangout?.createdAnonymously && goingCount < minAttendees;
+    const canDeleteHangout = hangout?.createdBy === userId && (
+        goingCount === 0 ||
+        (goingCount === 1 && !!attendees[userId] && guests.length === 0)
+    );
 
     const startRepeat = () => {
         if (!hangout) return;
@@ -959,9 +969,7 @@ export default function HangoutPage() {
                     <View style={styles.hangoutTitleSection}>
                         <Text style={styles.hangoutTitle}>{hangout?.name}</Text>
                         {/*TODO: Hide the createdBy field and add another mechanism to see if the user can delete the hangout*/}
-                        {hangout?.createdBy === userId && 
-                         (Object.keys(attendees).length === 0 || 
-                         (Object.keys(attendees).length === 1 && attendees[userId])) && (
+                        {canDeleteHangout && (
                             <Pressable 
                                 style={styles.deleteButton}
                                 onPress={handleDelete}
@@ -1128,7 +1136,7 @@ export default function HangoutPage() {
                         <View style={styles.infoRow}>
                             <MaterialIcons name="people" size={24} color="#666" />
                             <Text style={styles.infoText}>
-                                {Object.keys(attendees).length} / {hangout?.minAttendees || 2} - {hangout?.maxAttendees || 8} attendees
+                                {goingCount} / {minAttendees} - {hangout?.maxAttendees || 8} attendees
                             </Text>
                         </View>
 
@@ -1168,7 +1176,7 @@ export default function HangoutPage() {
                             )}
                         </View>
                         <View style={styles.attendeeList}>
-                            {hangout?.createdAnonymously && Object.keys(attendees).length < (hangout.minAttendees || 2) ? (
+                            {namesHidden ? (
                                 <>
                                     {attendees[userId] && (
                                         <View style={styles.attendeeItem}>
@@ -1187,7 +1195,7 @@ export default function HangoutPage() {
                                     <View style={styles.anonymousMessage}>
                                         <MaterialIcons name="visibility-off" size={20} color="#666" />
                                         <Text style={styles.emptyText}>
-                                            Visible once {(hangout.minAttendees || 2) - Object.keys(attendees).length === 1 ? '1 more person joins' : `${(hangout.minAttendees || 2) - Object.keys(attendees).length} more people join`}
+                                            Visible once {remainingForNames === 1 ? '1 more person joins' : `${remainingForNames} more people join`}
                                         </Text>
                                     </View>
                                 </>
@@ -1207,7 +1215,14 @@ export default function HangoutPage() {
                                             )}
                                         </View>
                                     ))}
-                                    {Object.keys(attendees).length === 0 && (
+                                    {guests.map(guest => (
+                                        <View key={guest.id} style={styles.attendeeItem}>
+                                            <UserAvatar />
+                                            <Text style={styles.attendeeName}>{guest.name}</Text>
+                                            <Text style={styles.guestLabel}>Guest</Text>
+                                        </View>
+                                    ))}
+                                    {goingCount === 0 && (
                                         <Text style={styles.emptyText}>No attendees yet</Text>
                                     )}
                                 </>
@@ -1433,6 +1448,11 @@ const styles = StyleSheet.create({
         fontSize: 16,
         color: '#2c3e50',
         flex: 1,
+    },
+    guestLabel: {
+        color: '#66707a',
+        fontSize: 13,
+        marginLeft: 8,
     },
     emptyText: {
         color: '#666',

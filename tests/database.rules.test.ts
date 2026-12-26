@@ -729,5 +729,36 @@ describe('Hangout collection rules', () => {
         const hangoutRef = db.ref(`hangouts/${TEST_HANGOUT_ID}/attendees/${TEST_GROUP_MEMBER_UID}`);
         await assertFails(hangoutRef.set(true));
     });
+
+    it('should allow group members to read hangout guests', async () => {
+        await testEnv.withSecurityRulesDisabled(async (context: RulesTestContext) => {
+            await context.database().ref(`hangouts/${TEST_HANGOUT_ID}/guests/guest-1`).set({
+                name: 'Alex',
+                createdAt: Date.now(),
+            });
+        });
+        const context = testEnv.authenticatedContext(TEST_GROUP_MEMBER_UID);
+        const db = context.database();
+        await assertSucceeds(db.ref(`hangouts/${TEST_HANGOUT_ID}/guests`).once('value'));
+    });
+
+    it('should not allow unauthenticated users to read a hangout or its guests', async () => {
+        const context = testEnv.unauthenticatedContext();
+        const db = context.database();
+        await assertFails(db.ref(`hangouts/${TEST_HANGOUT_ID}`).once('value'));
+        await assertFails(db.ref(`hangouts/${TEST_HANGOUT_ID}/guests`).once('value'));
+    });
+
+    it('should not allow clients to write hangout guests', async () => {
+        const member = testEnv.authenticatedContext(TEST_GROUP_MEMBER_UID);
+        const guest = testEnv.unauthenticatedContext();
+        const guestValue = { name: 'Alex', createdAt: Date.now() };
+        await assertFails(
+            member.database().ref(`hangouts/${TEST_HANGOUT_ID}/guests/guest-1`).set(guestValue)
+        );
+        await assertFails(
+            guest.database().ref(`hangouts/${TEST_HANGOUT_ID}/guests/guest-2`).set(guestValue)
+        );
+    });
     
 });

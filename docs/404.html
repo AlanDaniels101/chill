@@ -1,0 +1,620 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chill</title>
+  <link rel="icon" type="image/png" href="/icon.png" />
+  <link rel="apple-touch-icon" href="/icon.png" />
+  <style>
+    :root {
+      color-scheme: light;
+      --bg: #f8f9fa;
+      --surface: #ffffff;
+      --text: #2c3e50;
+      --muted: #66707a;
+      --line: #e6eaee;
+      --blue: #5c8ed6;
+      --page: #eceff3;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--page);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Apple Color Emoji", "Segoe UI Emoji", "Noto Color Emoji", sans-serif;
+    }
+    body {
+      min-height: 100vh;
+      display: flex;
+      justify-content: center;
+    }
+    .page {
+      width: min(100%, 430px);
+      min-height: 100vh;
+      background: var(--bg);
+      display: flex;
+      flex-direction: column;
+    }
+    .top {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 18px 20px 8px;
+      font-size: 17px;
+      font-weight: 600;
+    }
+    .top img {
+      width: 28px;
+      height: 28px;
+      border-radius: 7px;
+      display: block;
+    }
+    .body {
+      padding: 8px 16px 16px;
+      flex: 1;
+    }
+    h1 {
+      margin: 8px 4px 14px;
+      font-size: 24px;
+      line-height: 1.2;
+    }
+    h2 {
+      margin: 20px 4px 10px;
+      font-size: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border-radius: 12px;
+      padding: 14px;
+      margin-bottom: 10px;
+    }
+    .card p { margin: 0; font-size: 16px; line-height: 1.45; }
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-height: 32px;
+      font-size: 16px;
+    }
+    .row + .row { margin-top: 8px; }
+    .row a { color: inherit; }
+    .icon {
+      width: 20px;
+      height: 20px;
+      color: var(--muted);
+      flex: none;
+      display: block;
+      fill: currentColor;
+    }
+    img.emoji {
+      height: 1.15em;
+      width: 1.15em;
+      margin: 0 0.05em 0 0.1em;
+      vertical-align: -0.15em;
+    }
+    .anon, .status {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 10px 4px;
+      color: var(--muted);
+      font-size: 15px;
+      text-align: center;
+    }
+    .person {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 4px;
+      font-size: 16px;
+    }
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: #d9e6f6;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .avatar.you { background: var(--blue); color: #fff; }
+    .you-label {
+      margin-left: auto;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .footer {
+      background: var(--surface);
+      padding: 14px 16px 20px;
+      border-top: 1px solid var(--line);
+    }
+    .primary, .secondary, .ghost {
+      width: 100%;
+      border: 0;
+      border-radius: 12px;
+      font: inherit;
+      cursor: pointer;
+    }
+    .primary {
+      background: var(--blue);
+      color: #fff;
+      font-size: 18px;
+      font-weight: 600;
+      padding: 15px 16px;
+    }
+    .primary:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+    .secondary {
+      background: #eef3fb;
+      color: var(--blue);
+      font-size: 16px;
+      font-weight: 600;
+      padding: 12px 16px;
+    }
+    .footer-secondary { margin-top: 8px; }
+    .ghost {
+      background: transparent;
+      color: var(--muted);
+      font-size: 15px;
+      padding: 10px 16px 0;
+    }
+    .label {
+      display: block;
+      font-size: 14px;
+      font-weight: 600;
+      margin-bottom: 6px;
+    }
+    .input {
+      width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--bg);
+      color: var(--text);
+      font: inherit;
+      font-size: 16px;
+      padding: 12px;
+      margin-bottom: 10px;
+    }
+    .error {
+      margin: 0 0 10px;
+      color: #b42318;
+      font-size: 14px;
+    }
+    .done-title {
+      margin: 0 0 4px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+    .done-copy, .hint {
+      margin: 0 0 12px;
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.4;
+    }
+    .missing {
+      padding: 48px 24px;
+      text-align: center;
+    }
+    .missing img {
+      width: 72px;
+      height: 72px;
+      border-radius: 16px;
+    }
+    .missing h1 { margin: 16px 0 8px; }
+    .missing p {
+      margin: 0 0 20px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <div class="page" id="missing-page" hidden>
+    <div class="missing">
+      <img src="/icon.png" alt="Chill" />
+      <h1>Page not found</h1>
+      <p>This link does not match a Chill hangout.</p>
+      <button type="button" class="primary" id="missing-home">Go to Chill</button>
+    </div>
+  </div>
+
+  <div class="page hidden" id="invite-page" hidden>
+    <header class="top">
+      <img src="/icon.png" alt="" />
+      <span>Chill</span>
+    </header>
+
+    <div class="body">
+      <h1 id="hangout-name">Hangout</h1>
+      <div class="card" id="details-card">
+        <div class="row" id="time-row">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M11.99 2C6.47 2 2 6.48 2 12s4.47 10 9.99 10C17.52 22 22 17.52 22 12S17.52 2 11.99 2zM12 20c-4.42 0-8-3.58-8-8s3.58-8 8-8 8 3.58 8 8-3.58 8-8 8zm.5-13H11v6l5.25 3.15.75-1.23-4.5-2.67z"></path>
+          </svg>
+          <span id="hangout-time">TBD</span>
+        </div>
+        <div class="row">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"></path>
+          </svg>
+          <span id="hangout-group">a group</span>
+        </div>
+        <div class="row">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z"></path>
+          </svg>
+          <span id="hangout-count">0 / 2 – 8 attendees</span>
+        </div>
+        <div class="row hidden" id="location-row">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"></path>
+          </svg>
+          <span id="hangout-location"></span>
+        </div>
+      </div>
+      <div class="card hidden" id="info-card">
+        <p id="hangout-info"></p>
+      </div>
+      <h2>Who’s going?</h2>
+      <div class="card" id="people-card">
+        <div class="status" id="loading-people">Loading hangout…</div>
+        <div class="anon hidden" id="anon">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 7c2.76 0 5 2.24 5 5 0 .65-.13 1.26-.36 1.83l2.92 2.92c1.51-1.26 2.7-2.89 3.43-4.75-1.73-4.39-6-7.5-11-7.5-1.4 0-2.74.25-3.98.7l2.16 2.16C10.74 7.13 11.35 7 12 7zM2 4.27l2.28 2.28.46.46C3.08 8.3 1.78 10.02 1 12c1.73 4.39 6 7.5 11 7.5 1.55 0 3.03-.3 4.38-.84l.42.42L19.73 22 21 20.73 3.27 3 2 4.27zM7.53 9.8l1.55 1.55c-.05.21-.08.43-.08.65 0 1.66 1.34 3 3 3 .22 0 .44-.03.65-.08l1.55 1.55c-.67.33-1.41.53-2.2.53-2.76 0-5-2.24-5-5 0-.79.2-1.53.53-2.2zm4.31-.78l3.15 3.15.02-.16c0-1.66-1.34-3-3-3l-.17.01z"></path>
+          </svg>
+          <span id="anon-copy">Visible once more people join</span>
+        </div>
+        <div class="hidden" id="named"></div>
+      </div>
+    </div>
+
+    <div class="footer hidden" id="cta">
+      <p class="hint hidden" id="cta-status"></p>
+      <button type="button" class="primary" id="rsvp">I’m in!</button>
+      <button type="button" class="secondary footer-secondary" id="get-app-first">Get the app</button>
+    </div>
+
+    <div class="footer hidden" id="name-step">
+      <p class="hint">You’re joining as a guest. No account needed.</p>
+      <label class="label" for="guest-name">Your name</label>
+      <input class="input" id="guest-name" type="text" maxlength="40" placeholder="Alan" autocomplete="name" />
+      <p class="error hidden" id="error">Enter your name to join this hangout.</p>
+      <button type="button" class="primary" id="join">Join hangout</button>
+      <button type="button" class="ghost" id="back">Go back</button>
+    </div>
+
+    <div class="footer hidden" id="done">
+      <p class="done-title">You’re in</p>
+      <p class="done-copy">Get the app to stay updated and plan more hangouts.</p>
+      <button type="button" class="secondary" id="get-app">Get the Chill app</button>
+    </div>
+  </div>
+
+  <script src="/twemoji.min.js"></script>
+  <script>
+    (function () {
+      var localPreview = /^(localhost|127\.0\.0\.1)$/.test(window.location.hostname);
+      var useEmulator = localPreview && new URLSearchParams(window.location.search).get("emulator") === "1";
+      var FUNCTIONS_BASE = useEmulator
+        ? "http://127.0.0.1:5001/chill-app-dev/us-central1"
+        : "https://us-central1-chill-app-dev.cloudfunctions.net";
+      var APP_STORE = "https://apps.apple.com/us/app/chill-hangouts/id6744852495";
+      var DEFAULT_DURATION_MINUTES = 120;
+      var hangoutId = hangoutIdFromLocation();
+      var invite = null;
+      var guest = readGuest(hangoutId);
+      var joining = false;
+
+      var missingPage = document.getElementById("missing-page");
+      var invitePage = document.getElementById("invite-page");
+      var cta = document.getElementById("cta");
+      var nameStep = document.getElementById("name-step");
+      var done = document.getElementById("done");
+      var rsvpButton = document.getElementById("rsvp");
+      var ctaStatus = document.getElementById("cta-status");
+      var nameInput = document.getElementById("guest-name");
+      var error = document.getElementById("error");
+      var joinButton = document.getElementById("join");
+
+      document.getElementById("missing-home").addEventListener("click", function () {
+        window.location.href = "/";
+      });
+      document.getElementById("get-app-first").addEventListener("click", getApp);
+      document.getElementById("get-app").addEventListener("click", getApp);
+      document.getElementById("rsvp").addEventListener("click", showNameStep);
+      document.getElementById("back").addEventListener("click", function () {
+        error.classList.add("hidden");
+        showInviteStep();
+      });
+      nameInput.addEventListener("input", function () {
+        error.classList.add("hidden");
+      });
+      nameInput.addEventListener("keydown", function (event) {
+        if (event.key === "Enter") {
+          event.preventDefault();
+          joinHangout();
+        }
+      });
+      joinButton.addEventListener("click", joinHangout);
+
+      if (!hangoutId) {
+        missingPage.hidden = false;
+        missingPage.classList.remove("hidden");
+        return;
+      }
+
+      missingPage.hidden = true;
+      missingPage.classList.add("hidden");
+      invitePage.hidden = false;
+      invitePage.classList.remove("hidden");
+      loadInvite();
+
+      function hangoutIdFromLocation() {
+        var match = window.location.pathname.match(/^\/app\/hangout\/([^/]+)\/?$/);
+        if (match) {
+          return decodeURIComponent(match[1]);
+        }
+        return new URLSearchParams(window.location.search).get("hangout");
+      }
+
+      function storageKey(id) {
+        return "chill.guest." + id;
+      }
+
+      function readGuest(id) {
+        if (!id) return null;
+        try {
+          var raw = window.localStorage.getItem(storageKey(id));
+          var value = raw ? JSON.parse(raw) : null;
+          return value && typeof value.name === "string" ? value : null;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function saveGuest(id, value) {
+        window.localStorage.setItem(storageKey(id), JSON.stringify(value));
+      }
+
+      function callFunction(name, data) {
+        return fetch(FUNCTIONS_BASE + "/" + name, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data: data })
+        }).then(function (response) {
+          return response.json().then(function (payload) {
+            if (payload && payload.error) {
+              var err = new Error(payload.error.message || "Something went wrong.");
+              err.status = payload.error.status;
+              throw err;
+            }
+            return payload.result;
+          });
+        });
+      }
+
+      function loadInvite() {
+        callFunction("getHangoutInvite", { hangoutId: hangoutId })
+          .then(function (result) {
+            invite = result;
+            renderInvite();
+          })
+          .catch(function (err) {
+            showLoadError(err.message || "This hangout could not be found.");
+          });
+      }
+
+      function showLoadError(message) {
+        document.getElementById("hangout-name").textContent = "Hangout";
+        document.getElementById("details-card").classList.add("hidden");
+        document.getElementById("info-card").classList.add("hidden");
+        document.querySelector("#invite-page h2").classList.add("hidden");
+        document.getElementById("people-card").classList.add("hidden");
+        document.getElementById("loading-people").textContent = message;
+        cta.classList.remove("hidden");
+        rsvpButton.classList.add("hidden");
+        ctaStatus.textContent = message;
+        ctaStatus.classList.remove("hidden");
+      }
+
+      function renderInvite() {
+        document.title = invite.name + " · Chill";
+        document.getElementById("hangout-name").textContent = invite.name;
+        document.getElementById("hangout-time").textContent = formatTime(invite);
+        document.getElementById("hangout-group").textContent = invite.groupName;
+        document.getElementById("hangout-count").textContent =
+          invite.goingCount + " / " + invite.minAttendees + " – " + invite.maxAttendees + " attendees";
+
+        var locationRow = document.getElementById("location-row");
+        var locationEl = document.getElementById("hangout-location");
+        if (invite.location) {
+          locationRow.classList.remove("hidden");
+          locationEl.textContent = "";
+          if (isUrl(invite.location)) {
+            var link = document.createElement("a");
+            link.href = invite.location;
+            link.target = "_blank";
+            link.rel = "noopener";
+            link.textContent = invite.location;
+            locationEl.appendChild(link);
+          } else {
+            locationEl.textContent = invite.location;
+          }
+        } else {
+          locationRow.classList.add("hidden");
+        }
+
+        var infoCard = document.getElementById("info-card");
+        if (invite.info) {
+          infoCard.classList.remove("hidden");
+          document.getElementById("hangout-info").textContent = invite.info;
+        } else {
+          infoCard.classList.add("hidden");
+        }
+
+        renderPeople();
+        paintEmoji(invitePage);
+        if (guest) {
+          showJoined();
+        } else {
+          showInviteStep();
+        }
+      }
+
+      function paintEmoji(node) {
+        if (!node || !window.twemoji) return;
+        window.twemoji.parse(node, {
+          folder: "svg",
+          ext: ".svg"
+        });
+      }
+
+      function firstGlyph(name) {
+        var chars = Array.from((name || "?").trim() || "?");
+        return (chars[0] || "?").toUpperCase();
+      }
+
+      function renderPeople() {
+        var loading = document.getElementById("loading-people");
+        var anon = document.getElementById("anon");
+        var named = document.getElementById("named");
+        loading.classList.add("hidden");
+        named.innerHTML = "";
+
+        if (!invite.namesVisible) {
+          var remaining = Math.max(invite.minAttendees - invite.goingCount, 0);
+          document.getElementById("anon-copy").textContent = remaining === 1
+            ? "Visible once 1 more person joins"
+            : "Visible once " + remaining + " more people join";
+          anon.classList.remove("hidden");
+          named.classList.add("hidden");
+          return;
+        }
+
+        anon.classList.add("hidden");
+        named.classList.remove("hidden");
+        var markedYou = false;
+        (invite.people || []).forEach(function (person) {
+          var row = document.createElement("div");
+          row.className = "person";
+          var avatar = document.createElement("span");
+          var isYou = !markedYou && guest && person.name === guest.name;
+          if (isYou) markedYou = true;
+          avatar.className = "avatar" + (isYou ? " you" : "");
+          avatar.textContent = firstGlyph(person.name);
+          var label = document.createElement("span");
+          label.textContent = person.name;
+          row.appendChild(avatar);
+          row.appendChild(label);
+          if (isYou) {
+            var you = document.createElement("span");
+            you.className = "you-label";
+            you.textContent = "You";
+            row.appendChild(you);
+          }
+          named.appendChild(row);
+        });
+      }
+
+      function hangoutEnded() {
+        if (!invite || invite.time == null) return false;
+        var duration = invite.durationMinutes || DEFAULT_DURATION_MINUTES;
+        return invite.time + duration * 60 * 1000 <= Date.now();
+      }
+
+      function hangoutFull() {
+        return invite && invite.goingCount >= invite.maxAttendees;
+      }
+
+      function showInviteStep() {
+        nameStep.classList.add("hidden");
+        done.classList.add("hidden");
+        cta.classList.remove("hidden");
+        rsvpButton.classList.remove("hidden");
+        ctaStatus.classList.add("hidden");
+
+        if (hangoutEnded()) {
+          rsvpButton.classList.add("hidden");
+          ctaStatus.textContent = "This hangout has already ended.";
+          ctaStatus.classList.remove("hidden");
+        } else if (hangoutFull()) {
+          rsvpButton.classList.add("hidden");
+          ctaStatus.textContent = "This hangout is full.";
+          ctaStatus.classList.remove("hidden");
+        }
+      }
+
+      function showNameStep() {
+        cta.classList.add("hidden");
+        done.classList.add("hidden");
+        nameStep.classList.remove("hidden");
+        nameInput.focus();
+      }
+
+      function showJoined() {
+        cta.classList.add("hidden");
+        nameStep.classList.add("hidden");
+        done.classList.remove("hidden");
+      }
+
+      function joinHangout() {
+        if (joining) return;
+        var name = nameInput.value.trim();
+        if (!name) {
+          error.textContent = "Enter your name to join this hangout.";
+          error.classList.remove("hidden");
+          nameInput.focus();
+          return;
+        }
+        joining = true;
+        joinButton.disabled = true;
+        callFunction("rsvpHangoutGuest", { hangoutId: hangoutId, name: name })
+          .then(function (result) {
+            guest = { guestId: result.guestId, name: name };
+            saveGuest(hangoutId, guest);
+            invite = result.invite;
+            renderInvite();
+          })
+          .catch(function (err) {
+            error.textContent = err.message || "Could not join this hangout.";
+            error.classList.remove("hidden");
+          })
+          .then(function () {
+            joining = false;
+            joinButton.disabled = false;
+          });
+      }
+
+      function getApp() {
+        var isApple = /iPhone|iPad|iPod|Macintosh/i.test(navigator.userAgent);
+        window.location.href = isApple ? APP_STORE : "/app";
+      }
+
+      function isUrl(value) {
+        return /^https?:\/\//i.test(value.trim());
+      }
+
+      function formatTime(value) {
+        if (value.time == null) return "TBD";
+        var duration = value.durationMinutes || 60;
+        var start = new Date(value.time);
+        var end = new Date(value.time + duration * 60 * 1000);
+        var dateOpts = { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" };
+        var timeOpts = { hour: "numeric", minute: "2-digit" };
+        if (start.toDateString() === end.toDateString()) {
+          return start.toLocaleString(undefined, dateOpts) + " – " + end.toLocaleString(undefined, timeOpts);
+        }
+        return start.toLocaleString(undefined, dateOpts) + " – " + end.toLocaleString(undefined, dateOpts);
+      }
+    })();
+  </script>
+</body>
+</html>

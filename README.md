@@ -45,6 +45,7 @@ The [chillhangouts.ca](https://chillhangouts.ca) website is hosted via GitHub Pa
 |------|-----|---------|
 | Home | `chillhangouts.ca` | App description and support links |
 | App | `chillhangouts.ca/app` | Deep link landing page — prompts users to open or download the app |
+| Hangout invite | `chillhangouts.ca/app/hangout/:id` | Guest RSVP page for people without the app. GitHub Pages serves this from `docs/404.html`. |
 
 The `docs/.well-known/` directory contains:
 - `apple-app-site-association` — enables Universal Links on iOS
@@ -57,7 +58,24 @@ cd docs
 python3 -m http.server 4000
 ```
 
-Then open `http://localhost:4000`.
+Then open `http://localhost:4000`. Hangout invite links need the GitHub Pages 404 fallback, so preview those with:
+
+```bash
+python3 - <<'PY'
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+import os, re
+os.chdir("docs")
+class Handler(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        path = self.path.split("?", 1)[0]
+        if re.match(r"^/app/hangout/[^/]+/?$", path):
+            self.path = "/404.html"
+        return SimpleHTTPRequestHandler.do_GET(self)
+ThreadingHTTPServer(("0.0.0.0", 4000), Handler).serve_forever()
+PY
+```
+
+Then open `http://localhost:4000/app/hangout/<hangoutId>`.
 
 ---
 

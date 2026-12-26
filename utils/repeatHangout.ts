@@ -1,5 +1,6 @@
 import { Hangout } from '../types';
 import { DEFAULT_DURATION_MINUTES, getDurationMinutes } from './duration';
+import { hangoutGoingCount } from './hangoutGoing';
 
 export type HangoutPrefill = {
     name: string;
@@ -12,12 +13,8 @@ export type HangoutPrefill = {
     createdAnonymously: boolean;
 };
 
-function activeCount(values?: Record<string, boolean>): number {
-    return Object.values(values || {}).filter(value => value === true).length;
-}
-
 export function hangoutHappened(
-    hangout: Pick<Hangout, 'time' | 'datetimePollInProgress' | 'attendees' | 'minAttendees'>,
+    hangout: Pick<Hangout, 'time' | 'datetimePollInProgress' | 'attendees' | 'guests' | 'minAttendees'>,
     now = Date.now(),
 ): boolean {
     if (hangout.datetimePollInProgress) {
@@ -27,7 +24,7 @@ export function hangoutHappened(
         return false;
     }
     const minimum = hangout.minAttendees ?? 2;
-    return activeCount(hangout.attendees) >= minimum;
+    return hangoutGoingCount(hangout) >= minimum;
 }
 
 /**

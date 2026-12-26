@@ -41,6 +41,14 @@ function activeCount(value: unknown): number {
     .length;
 }
 
+function hangoutGoingCount(hangout: UnknownRecord): number {
+  const guests = Object.values(objectValue(hangout.guests)).filter((item) => {
+    const guest = objectValue(item);
+    return typeof guest.name === "string" && guest.name.trim().length > 0;
+  }).length;
+  return activeCount(hangout.attendees) + guests;
+}
+
 export function evaluateDrift(
   groupValue: unknown,
   hangoutValues: unknown[],
@@ -59,7 +67,7 @@ export function evaluateDrift(
     const minimum = numberValue(hangout.minAttendees) ?? 2;
     return time !== undefined &&
       time <= now &&
-      activeCount(hangout.attendees) >= minimum ?
+      hangoutGoingCount(hangout) >= minimum ?
       [time] :
       [];
   });

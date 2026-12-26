@@ -14,6 +14,12 @@ export type Hangout = {
     attendees?: {
         [uid: string]: boolean;
     };
+    guests?: {
+        [guestId: string]: {
+            name: string;
+            createdAt: number;
+        };
+    };
     minAttendees?: number;
     maxAttendees?: number;
     createdBy?: string;

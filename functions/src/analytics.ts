@@ -33,6 +33,29 @@ export function hasReachedQuorum(
   return trueKeyCount(attendees) >= minimum;
 }
 
+function guestCount(guests: unknown): number {
+  return Object.values(objectValue(guests)).filter((item) => {
+    const guest = objectValue(item);
+    return typeof guest.name === "string" && guest.name.trim().length > 0;
+  }).length;
+}
+
+export function hangoutGoingCount(hangout: unknown): number {
+  const value = objectValue(hangout);
+  return trueKeyCount(value.attendees) + guestCount(value.guests);
+}
+
+export function hangoutHasReachedQuorum(
+  hangout: unknown,
+  minimum: number
+): boolean {
+  return hangoutGoingCount(hangout) >= minimum;
+}
+
+function guestStateId(guestId: string): string {
+  return `guest:${guestId}`;
+}
+
 export function deriveQualificationState(
   qualifiedHangoutsValue: unknown
 ): {
@@ -183,8 +206,8 @@ async function evaluateQuorum(
   const minimum = typeof hangout.minAttendees === "number" ?
     hangout.minAttendees :
     2;
-  const attendeeCount = trueKeyCount(hangout.attendees);
-  if (!groupId || !hasReachedQuorum(hangout.attendees, minimum)) {
+  const attendeeCount = hangoutGoingCount(hangout);
+  if (!groupId || !hangoutHasReachedQuorum(hangout, minimum)) {
     return;
   }
 
@@ -199,8 +222,10 @@ async function evaluateQuorum(
   const activeAttendees = Object.entries(objectValue(hangout.attendees))
     .filter((entry) => entry[1] === true)
     .map((entry) => entry[0]);
-  const joinedStates = activeAttendees.flatMap((userId) => {
-    const state = objectValue(attendeeStates[userId]);
+  const activeGuests = Object.keys(objectValue(hangout.guests))
+    .map((guestId) => guestStateId(guestId));
+  const joinedStates = [...activeAttendees, ...activeGuests].flatMap((personId) => {
+    const state = objectValue(attendeeStates[personId]);
     return state.active === true && typeof state.joinedAt === "number" ?
       [{joinedAt: state.joinedAt, inferred: state.inferred === true}] :
       [];
@@ -339,7 +364,7 @@ export function createAnalyticsTriggers(database: Database) {
         database,
         hangoutId,
         observedAt,
-        hasReachedQuorum(hangout.attendees, initialMinimum)
+        hangoutHasReachedQuorum(hangout, initialMinimum)
       );
     }
   );
@@ -353,6 +378,35 @@ export function createAnalyticsTriggers(database: Database) {
         `attendeeStates/${event.params.userId}`
       );
       if (event.data.after.val() === true) {
+        await stateRef.transaction((value) => {
+          const current = objectValue(value);
+          if (current.active === true &&
+              typeof current.joinedAt === "number") {
+            return current;
+          }
+          return {active: true, joinedAt: observedAt};
+        });
+      } else {
+        await stateRef.update({active: false, leftAt: observedAt});
+      }
+      await evaluateQuorum(
+        database,
+        event.params.hangoutId,
+        observedAt
+      );
+    }
+  );
+
+  const trackHangoutGuestChange = onValueWritten(
+    "hangouts/{hangoutId}/guests/{guestId}",
+    async (event) => {
+      const observedAt = eventTime(event.time);
+      const stateRef = database.ref(
+        `analytics/hangouts/${event.params.hangoutId}/` +
+        `attendeeStates/${guestStateId(event.params.guestId)}`
+      );
+      const guest = objectValue(event.data.after.val());
+      if (typeof guest.name === "string" && guest.name.trim()) {
         await stateRef.transaction((value) => {
           const current = objectValue(value);
           if (current.active === true &&
@@ -423,6 +477,7 @@ export function createAnalyticsTriggers(database: Database) {
     trackGroupMemberCreated,
     trackHangoutCreated,
     trackHangoutAttendeeChange,
+    trackHangoutGuestChange,
     trackHangoutMinimumChange,
     trackHangoutScheduled,
     trackUserActivity,

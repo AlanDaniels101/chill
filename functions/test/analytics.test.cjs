@@ -4,6 +4,8 @@ const test = require("node:test");
 const {
   SUSTAINING_WINDOW_MS,
   deriveQualificationState,
+  hangoutGoingCount,
+  hangoutHasReachedQuorum,
   hasReachedQuorum,
 } = require("../lib/analytics.js");
 const {
@@ -32,6 +34,15 @@ function pushPrefix(timestamp) {
 test("quorum ignores false attendees and respects the minimum", () => {
   assert.equal(hasReachedQuorum({a: true, b: false, c: true}, 2), true);
   assert.equal(hasReachedQuorum({a: true, b: false}, 2), false);
+});
+
+test("hangout quorum counts guests with members", () => {
+  const hangout = {
+    attendees: {sam: true},
+    guests: {g1: {name: "Alex", createdAt: 1}},
+  };
+  assert.equal(hangoutGoingCount(hangout), 2);
+  assert.equal(hangoutHasReachedQuorum(hangout, 2), true);
 });
 
 test("qualification is deterministic and includes the 30-day boundary", () => {

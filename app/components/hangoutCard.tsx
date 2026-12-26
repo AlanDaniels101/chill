@@ -5,6 +5,7 @@ import { MaterialIcons } from '@expo/vector-icons';
 import { formatDistanceToNow, format } from 'date-fns';
 import * as Linking from 'expo-linking';
 import { hangoutHappened } from '../../utils/repeatHangout';
+import { hangoutGoingCount } from '../../utils/hangoutGoing';
 
 interface Props {
     hangout: Hangout;
@@ -19,7 +20,7 @@ export default function HangoutCard({ hangout, onRepeat }: Props) {
         : (hangout.time ? new Date(hangout.time) < new Date() : true);
     const canRepeat = !!onRepeat && hangoutHappened(hangout);
     
-    const currentAttendees = Object.keys(hangout.attendees || {}).length;
+    const currentAttendees = hangoutGoingCount(hangout);
     const needsMoreAttendees = currentAttendees < (hangout.minAttendees || 2);
 
     const isUrl = (text: string): boolean => {

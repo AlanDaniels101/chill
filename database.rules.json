@@ -187,6 +187,22 @@
               // Users can only modify their own attendance
               ".write": "auth !== null && $uid === auth.uid"
             }
+          },
+          "guests": {
+            // Guest RSVPs are written only by Cloud Functions.
+            ".write": false,
+            "$guestId": {
+              ".validate": "newData.hasChildren(['name', 'createdAt'])",
+              "name": {
+                ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 40"
+              },
+              "createdAt": {
+                ".validate": "newData.isNumber()"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
           }
         }
       },

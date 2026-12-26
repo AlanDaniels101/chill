@@ -43,6 +43,15 @@ describe('hangoutHappened', () => {
         }, now)).toBe(false);
     });
 
+    it('counts guests toward quorum', () => {
+        expect(hangoutHappened({
+            time: localDate(2026, 11, 22, 19, 0).getTime(),
+            attendees: { a: true },
+            guests: { g1: { name: 'Alex', createdAt: 1 } },
+            minAttendees: 2,
+        }, now)).toBe(true);
+    });
+
     it('is false while a time poll is still open', () => {
         expect(hangoutHappened({
             time: localDate(2026, 11, 22, 19, 0).getTime(),
@@ -129,5 +138,16 @@ describe('repeatHangoutPrefill', () => {
             ...hangout,
             attendees: { a: true },
         }, now)).toBeNull();
+    });
+
+    it('treats a hangout as happened when guests complete quorum', () => {
+        expect(repeatHangoutPrefill({
+            ...hangout,
+            attendees: { a: true },
+            guests: {
+                g1: { name: 'Alex', createdAt: 1 },
+                g2: { name: 'Sam', createdAt: 2 },
+            },
+        }, now)).not.toBeNull();
     });
 });

@@ -1,4 +1,5 @@
 import { Group, Hangout } from '../types';
+import { hangoutGoingCount } from './hangoutGoing';
 
 export const DRIFT_THRESHOLD_MS = 6 * 7 * 24 * 60 * 60 * 1000;
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -27,7 +28,7 @@ export function getDriftStatus(
     const minimum = hangout.minAttendees ?? 2;
     return typeof hangout.time === 'number' &&
       hangout.time <= now &&
-      activeCount(hangout.attendees) >= minimum
+      hangoutGoingCount(hangout) >= minimum
       ? [hangout.time]
       : [];
   });

@@ -47,3 +47,5 @@ GoogleService-Info.plist
 android/
 ios/
 store.config.json
+
+proposals/
