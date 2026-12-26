@@ -217,12 +217,22 @@
   </style>
 </head>
 <body>
-  <div class="page" id="missing-page" hidden>
+  <div class="page hidden" id="missing-page" hidden>
     <div class="missing">
       <img src="/icon.png" alt="Chill" />
       <h1>Page not found</h1>
-      <p>This link does not match a Chill hangout.</p>
+      <p>This link does not match a Chill page.</p>
       <button type="button" class="primary" id="missing-home">Go to Chill</button>
+    </div>
+  </div>
+
+  <div class="page hidden" id="open-app-page" hidden>
+    <div class="missing">
+      <img src="/icon.png" alt="Chill" />
+      <h1>Join this group in the Chill app</h1>
+      <p>You should see an option to open this link in the Chill app. If not, download the app, then open the invite again.</p>
+      <button type="button" class="primary" id="open-app-get">Get the Chill app</button>
+      <button type="button" class="ghost" id="open-app-home">Go to Chill</button>
     </div>
   </div>
 
@@ -309,11 +319,13 @@
       var APP_STORE = "https://apps.apple.com/us/app/chill-hangouts/id6744852495";
       var DEFAULT_DURATION_MINUTES = 120;
       var hangoutId = hangoutIdFromLocation();
+      var groupInvite = isGroupInviteFromLocation();
       var invite = null;
       var guest = readGuest(hangoutId);
       var joining = false;
 
       var missingPage = document.getElementById("missing-page");
+      var openAppPage = document.getElementById("open-app-page");
       var invitePage = document.getElementById("invite-page");
       var cta = document.getElementById("cta");
       var nameStep = document.getElementById("name-step");
@@ -327,6 +339,10 @@
       document.getElementById("missing-home").addEventListener("click", function () {
         window.location.href = "/";
       });
+      document.getElementById("open-app-home").addEventListener("click", function () {
+        window.location.href = "/";
+      });
+      document.getElementById("open-app-get").addEventListener("click", getApp);
       document.getElementById("get-app-first").addEventListener("click", getApp);
       document.getElementById("get-app").addEventListener("click", getApp);
       document.getElementById("rsvp").addEventListener("click", showNameStep);
@@ -346,16 +362,24 @@
       joinButton.addEventListener("click", joinHangout);
 
       if (!hangoutId) {
-        missingPage.hidden = false;
-        missingPage.classList.remove("hidden");
+        if (groupInvite) {
+          showPage(openAppPage);
+          return;
+        }
+        showPage(missingPage);
         return;
       }
 
-      missingPage.hidden = true;
-      missingPage.classList.add("hidden");
-      invitePage.hidden = false;
-      invitePage.classList.remove("hidden");
+      showPage(invitePage);
       loadInvite();
+
+      function showPage(page) {
+        [missingPage, openAppPage, invitePage].forEach(function (candidate) {
+          var visible = candidate === page;
+          candidate.hidden = !visible;
+          candidate.classList.toggle("hidden", !visible);
+        });
+      }
 
       function hangoutIdFromLocation() {
         var match = window.location.pathname.match(/^\/app\/hangout\/([^/]+)\/?$/);
@@ -363,6 +387,13 @@
           return decodeURIComponent(match[1]);
         }
         return new URLSearchParams(window.location.search).get("hangout");
+      }
+
+      function isGroupInviteFromLocation() {
+        if (/^\/app\/join-group\/[^/]+\/?$/.test(window.location.pathname)) {
+          return true;
+        }
+        return !!new URLSearchParams(window.location.search).get("join-group");
       }
 
       function storageKey(id) {
